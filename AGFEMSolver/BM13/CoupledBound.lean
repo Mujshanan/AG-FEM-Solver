@@ -83,7 +83,7 @@ theorem scalar_rate_comparison
     simpa [hm_zero]
   · have hTpos : 0 < T := lt_of_le_of_ne hT (Ne.symm hTzero)
     obtain ⟨c, hc, hderiv⟩ :=
-      exists_deriv_eq_slope m 0 T hTpos hm_cont hm_diff
+      exists_deriv_eq_slope m hTpos hm_cont hm_diff
     have hrate := hm_rate c hc
     rw [hderiv] at hrate
     rw [hm_zero] at hrate
