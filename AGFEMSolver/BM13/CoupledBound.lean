@@ -3,15 +3,39 @@ import Mathlib
 /-!
 # SP-10-BM13: abstract coupled state/sensitivity bound
 
-This module proves the algebraic propagation step once the integral envelope
-has been established. It does not yet prove the integral comparison itself,
-nor does it connect BM12's Python output to these hypotheses.
+This module proves the continuous-time integral comparison for a continuous
+state-error envelope, then propagates that enclosure into the sensitivity
+bound. The FEM-specific logarithmic-norm and operator-derivative estimates,
+and the BM12 Python-to-Lean data bridge, remain separate obligations.
 -/
 
 namespace AGFEMSolver.BM13
 
-/-- The sensitivity estimate follows from an upper bound on the integral
-    of the state-error envelope. I represents that interval integral. -/
+/-- Integrating the pointwise envelope e(s) ≤ R*s on [0,T] gives
+    the triangular-area bound R*T^2/2. -/
+theorem integral_state_envelope_bound
+    {e : ℝ → ℝ} {R T : ℝ}
+    (hT : 0 ≤ T)
+    (he_cont : Continuous e)
+    (he_upper : ∀ s ∈ Set.Icc (0 : ℝ) T, e s ≤ R * s) :
+    (∫ s in (0 : ℝ)..T, e s) ≤ R * T ^ 2 / 2 := by
+  have he_int : IntervalIntegrable e volume 0 T :=
+    he_cont.intervalIntegrable 0 T
+  have hlinear_cont : Continuous (fun s : ℝ => R * s) :=
+    continuous_const.mul continuous_id
+  have hlinear_int : IntervalIntegrable (fun s : ℝ => R * s) volume 0 T :=
+    hlinear_cont.intervalIntegrable 0 T
+  have hmono :
+      (∫ s in (0 : ℝ)..T, e s) ≤
+        ∫ s in (0 : ℝ)..T, R * s :=
+    intervalIntegral.integral_mono_on hT he_int hlinear_int he_upper
+  have hlinear_eval :
+      (∫ s in (0 : ℝ)..T, R * s) = R * T ^ 2 / 2 := by
+    rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_id]
+    ring
+  exact le_trans hmono (le_of_eq hlinear_eval)
+
+/-- Algebraic propagation from an already established integral enclosure. -/
 theorem coupled_bound_from_integral_enclosure
     {E D R Q C T I : ℝ}
     (hT : 0 ≤ T)
@@ -26,5 +50,25 @@ theorem coupled_bound_from_integral_enclosure
   have hmul : 0 ≤ C * (R * T ^ 2 / 2 - I) :=
     mul_nonneg hC (sub_nonneg.mpr hIntegral)
   nlinarith
+
+/-- Coupled state/sensitivity estimate under the stated envelope hypotheses.
+    The pointwise state envelope and the sensitivity integral inequality are
+    assumptions supplied by the evolution analysis; their PDE/FEM derivation
+    is not proved in this module. -/
+theorem coupled_bound
+    {stateError D R Q C T : ℝ} {e : ℝ → ℝ}
+    (hT : 0 ≤ T)
+    (hR : 0 ≤ R)
+    (hQ : 0 ≤ Q)
+    (hC : 0 ≤ C)
+    (hState : stateError ≤ R * T)
+    (he_cont : Continuous e)
+    (he_upper : ∀ s ∈ Set.Icc (0 : ℝ) T, e s ≤ R * s)
+    (hSensitivity :
+      D ≤ Q * T + C * (∫ s in (0 : ℝ)..T, e s)) :
+    stateError ≤ R * T ∧ D ≤ Q * T + C * R * T ^ 2 / 2 := by
+  have hIntegral := integral_state_envelope_bound hT he_cont he_upper
+  exact coupled_bound_from_integral_enclosure
+    hT hR hQ hC hState hIntegral hSensitivity
 
 end AGFEMSolver.BM13
