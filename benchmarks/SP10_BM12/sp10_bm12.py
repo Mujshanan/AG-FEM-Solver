@@ -112,19 +112,13 @@ def certify_uniform_p1_validated(*, n: int, length: str, nu0: str,
     # theta_n in [n*pi_lo/(n+1),n*pi_hi/(n+1)].
     theta1=(pi_lo/(n+1),pi_hi/(n+1))
     thetan=(n*pi_lo/(n+1),n*pi_hi/(n+1))
-    cmin,cmax=_cos_interval(*thetan)[0],_cos_interval(*theta1)[1]
     h=L/(n+1)
-    h2=(h*h,h*h)
-    one_minus_c=(1-cmax,1-cmin)
-    two_plus_c=(2+cmin,2+cmax)
-    lam_min=_div_pos((6*one_minus_c[0],6*one_minus_c[1]),_mul(h2,(1,1)))
-    lam_max=_div_pos((6*one_minus_c[0],6*one_minus_c[1]),_mul(h2,(1,1)))
     # The extrema are distinct: use c(theta_1) for lambda_min and c(theta_n)
     # for lambda_max, retaining endpoint-specific cosine enclosures.
     c1lo,c1hi=_cos_interval(*theta1)
     cnlo,cnhi=_cos_interval(*thetan)
-    lam_min=_div_pos((6*(1-c1hi),6*(1-c1lo)),(h*h*(2+c1hi),h*h*(2+c1lo)))
-    lam_max=_div_pos((6*(1-cnhi),6*(1-cnlo)),(h*h*(2+cnhi),h*h*(2+cnlo)))
+    lam_min=_div_pos((6*(1-c1hi),6*(1-c1lo)),(h*h*(2+c1lo),h*h*(2+c1hi)))
+    lam_max=_div_pos((6*(1-cnhi),6*(1-cnlo)),(h*h*(2+cnlo),h*h*(2+cnhi)))
     # Exact consistent-mass quadratic form x^T M x.
     qmass=h/F(6)*(4*sum(v*v for v in x)+2*sum(x[i]*x[i+1] for i in range(n-1)))
     if qmass<0:
