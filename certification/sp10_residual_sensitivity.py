@@ -63,6 +63,13 @@ def certify(data: CertificateInput) -> Certificate:
     E = math.exp(a*T)*data.state_initial_error + R*_phi(a, T)
     D = (math.exp(b*T)*data.sensitivity_initial_error
          + (Q+C*E)*_phi(b, T))
+    if not math.isfinite(E) or not math.isfinite(D):
+        raise ValueError("computed upper bounds overflow; rescale the certificate")
+    if data.state_error_lower_bound is not None and data.state_error_lower_bound > E:
+        raise ValueError("state lower bound exceeds the computed upper bound")
+    if (data.sensitivity_error_lower_bound is not None
+            and data.sensitivity_error_lower_bound > D):
+        raise ValueError("sensitivity lower bound exceeds the computed upper bound")
 
     def decision(upper, lower, tol):
         if upper <= tol:
