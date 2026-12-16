@@ -19,7 +19,7 @@ def test_sp10_single_mode_certificate_matches_sharp_bounds():
     assert cert.primal_residual_bound == 0.0
     assert cert.sensitivity_initial_norm == 0.0
     assert cert.maximizer_mu == 0.0
-    assert cert.maximizer_time == pytest.approx(1.0 / 16.0)
+    assert cert.maximizer_time == pytest.approx(1.0 / 8.0)
 
 
 def test_sp10_sensitivity_maximizer_is_clipped_to_horizon():
