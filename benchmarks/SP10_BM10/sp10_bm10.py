@@ -227,7 +227,13 @@ def run_benchmark(
     constants=derive_fem_constants(n,nu0,nu1,beta,mu_min,mu_max,mu_ref,horizon,u0,length)
     max_e=0.0
     max_d=0.0
-    # Keep the independent RK4 diagnostic inside a conservative stability\n    # regime as the largest FEM eigenvalue grows like h^{-2}.\n    nu_max=nu0+nu1*mu_max\n    lam_max=constants["lambda_max_stiffness_mass"]\n    stable_steps=max(time_steps, int(math.ceil(horizon*nu_max*lam_max/1.5)))\n    dt=horizon/stable_steps\n    for j in range(mu_intervals+1):
+    # Keep the independent RK4 diagnostic inside a conservative stability
+    # regime as the largest FEM eigenvalue grows like h^{-2}.
+    nu_max=nu0+nu1*mu_max
+    lam_max=constants["lambda_max_stiffness_mass"]
+    stable_steps=max(time_steps, int(math.ceil(horizon*nu_max*lam_max/1.5)))
+    dt=horizon/stable_steps
+    for j in range(mu_intervals+1):
         mu=mu_min+(mu_max-mu_min)*j/mu_intervals
         nu=nu0+nu1*mu
         y=(u0,tuple(0.0 for _ in range(n)),u0)
@@ -241,5 +247,6 @@ def run_benchmark(
     return {
         **constants,
         "grid_state_error_max":max_e,
-        "grid_sensitivity_error_max":max_d,\n        "diagnostic_time_steps":float(stable_steps),
+        "grid_sensitivity_error_max":max_d,
+        "diagnostic_time_steps":float(stable_steps),
     }
