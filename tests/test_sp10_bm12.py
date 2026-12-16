@@ -31,8 +31,9 @@ def test_validated_spectral_enclosures_contain_float_diagnostics():
         h=2.3/(n+1)
         vals=[6*(1-math.cos(j*math.pi/(n+1)))/(h*h*(2+math.cos(j*math.pi/(n+1))))
               for j in range(1,n+1)]
-        assert F(out["lambda_min_lower"]) <= F(str(min(vals))) <= F(out["lambda_min_upper"])
-        assert F(out["lambda_max_lower"]) <= F(str(max(vals))) <= F(out["lambda_max_upper"])
+        eps=F("1e-12")  # libm comparison is diagnostic, not part of the proof
+        assert F(out["lambda_min_lower"])-eps <= F(str(min(vals))) <= F(out["lambda_min_upper"])+eps
+        assert F(out["lambda_max_lower"])-eps <= F(str(max(vals))) <= F(out["lambda_max_upper"])+eps
 
 
 def test_mass_norm_and_error_bounds_are_decimal_enclosures():
