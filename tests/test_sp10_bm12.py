@@ -40,11 +40,18 @@ def test_mass_norm_and_error_bounds_are_decimal_enclosures():
     out=certify_uniform_p1_validated(
         n=3,length="1",nu0="1",nu1="0.25",mu_min="0",mu_max="1",
         mu_ref="0.5",horizon="1",initial=("1","-0.25","0.75"),
-        state_tolerance="100",sensitivity_tolerance="100")
+        state_tolerance="100",sensitivity_tolerance="1000")
     assert F(out["initial_mass_norm_upper"]) > 0
     assert F(out["state_error_upper"]) >= 0
     assert F(out["sensitivity_error_upper"]) >= 0
     assert out["verdict"]=="PASS"
+    # The original 100-unit sensitivity tolerance is too tight for this case;
+    # the certificate must abstain rather than force a false PASS.
+    tighter=certify_uniform_p1_validated(
+        n=3,length="1",nu0="1",nu1="0.25",mu_min="0",mu_max="1",
+        mu_ref="0.5",horizon="1",initial=("1","-0.25","0.75"),
+        state_tolerance="100",sensitivity_tolerance="100")
+    assert tighter["verdict"]=="ABSTAIN"
 
 
 def test_zero_slope_yields_exact_zero_defects():
