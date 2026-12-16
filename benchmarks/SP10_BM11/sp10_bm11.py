@@ -77,8 +77,10 @@ def certify_uniform_p1(n=2,length=1.0,nu0=1.0,nu1=0.25,
     mass_square_upper=_div_up(_mul(h_upper,_add(diagonal,offdiag,p),p),Decimal(6),p)
     with localcontext() as c:
         c.prec=p
-        c.rounding=ROUND_CEILING
-        mass_norm_upper=+mass_square_upper.sqrt()
+        # Decimal.sqrt is correctly rounded to nearest, independent of
+        # context rounding; advance one ulp to guarantee an upper endpoint.
+        root=mass_square_upper.sqrt()
+        mass_norm_upper=root.next_plus(c) if root else Decimal(0)
 
     delta=max(abs(_d(mu_min)-_d(mu_ref)),abs(_d(mu_max)-_d(mu_ref)))
     derivative_upper=_mul(nu1d,lambda_max_upper,p)
