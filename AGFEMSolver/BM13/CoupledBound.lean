@@ -37,6 +37,55 @@ theorem integral_state_envelope_bound
     ring
   exact le_trans hmono (le_of_eq hlinear_eval)
 
+ /-- A state-error envelope represented as the time integral of a
+    continuous error-production rate bounded above by R is itself bounded
+    by R*T. This is the scalar accumulation step behind the state estimate. -/
+theorem state_envelope_from_rate_bound
+    {g : ℝ → ℝ} {stateError R T : ℝ}
+    (hT : 0 ≤ T)
+    (hg_cont : Continuous g)
+    (hg_upper : ∀ s ∈ Set.Icc (0 : ℝ) T, g s ≤ R)
+    (hRepresentation : stateError = (∫ s in (0 : ℝ)..T, g s)) :
+    stateError ≤ R * T := by
+  rw [hRepresentation]
+  have hg_int : IntervalIntegrable g volume 0 T :=
+    hg_cont.intervalIntegrable 0 T
+  have hconst_cont : Continuous (fun _ : ℝ => R) := continuous_const
+  have hconst_int : IntervalIntegrable (fun _ : ℝ => R) volume 0 T :=
+    hconst_cont.intervalIntegrable 0 T
+  have hmono :
+      (∫ s in (0 : ℝ)..T, g s) ≤
+        ∫ s in (0 : ℝ)..T, (fun _ : ℝ => R) s :=
+    intervalIntegral.integral_mono_on hT hg_int hconst_int hg_upper
+  have hconst_eval :
+      (∫ s in (0 : ℝ)..T, (fun _ : ℝ => R) s) = R * T := by
+    simp
+  exact le_trans hmono (le_of_eq hconst_eval)
+
+/-- Coupled estimate when the state error is supplied as an accumulated
+    production rate, rather than as a pre-proved endpoint bound. -/
+theorem coupled_bound_from_rate
+    {stateError D R Q C T : ℝ} {g e : ℝ → ℝ}
+    (hT : 0 ≤ T)
+    (hR : 0 ≤ R)
+    (hQ : 0 ≤ Q)
+    (hC : 0 ≤ C)
+    (hg_cont : Continuous g)
+    (hg_upper : ∀ s ∈ Set.Icc (0 : ℝ) T, g s ≤ R)
+    (hStateRepresentation :
+      stateError = (∫ s in (0 : ℝ)..T, g s))
+    (he_cont : Continuous e)
+    (he_upper : ∀ s ∈ Set.Icc (0 : ℝ) T, e s ≤ R * s)
+    (hSensitivity :
+      D ≤ Q * T + C * (∫ s in (0 : ℝ)..T, e s)) :
+    stateError ≤ R * T ∧
+      D ≤ Q * T + C * R * T ^ 2 / 2 := by
+  have hState := state_envelope_from_rate_bound
+    hT hg_cont hg_upper hStateRepresentation
+  have hIntegral := integral_state_envelope_bound hT he_cont he_upper
+  exact coupled_bound_from_integral_enclosure
+    hT hR hQ hC hState hIntegral hSensitivity
+
 /-- Algebraic propagation from an already established integral enclosure. -/
 theorem coupled_bound_from_integral_enclosure
     {E D R Q C T I : ℝ}
