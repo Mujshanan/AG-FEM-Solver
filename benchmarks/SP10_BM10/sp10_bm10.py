@@ -236,7 +236,7 @@ def run_benchmark(
             e=tuple(a-b for a,b in zip(u,v))
             max_e=max(max_e,_mass_norm(e,h))
             max_d=max(max_d,_mass_norm(d,h))
-            if step<time_steps:
+            if step<stable_steps:
                 y=_rk4(y,dt,nu,nu1,beta,h)
     return {
         **constants,
