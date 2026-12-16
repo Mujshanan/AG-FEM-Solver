@@ -19,6 +19,7 @@ def _op(a,b,fn,rounding,p):
 
 def _add(a,b,p): return _op(a,b,lambda x,y:x+y,ROUND_CEILING,p)
 def _mul(a,b,p): return _op(a,b,lambda x,y:x*y,ROUND_CEILING,p)
+def _mul_down(a,b,p): return _op(a,b,lambda x,y:x*y,ROUND_FLOOR,p)
 def _div_up(a,b,p):
     if b<=0: raise ValueError("positive denominator required")
     return _op(a,b,lambda x,y:x/y,ROUND_CEILING,p)
@@ -59,10 +60,11 @@ def certify_uniform_p1(n=2,length=1.0,nu0=1.0,nu1=0.25,
     p=precision
     L,nu1d,T=map(_d,(length,nu1,horizon))
     h_upper=_div_up(L,Decimal(n+1),p)
-    L2=_mul(L,L,p)
-    lambda_min_lower=_div_down(Decimal(4),L2,p)
+    L2_upper=_mul(L,L,p)
+    L2_lower=_mul_down(L,L,p)
+    lambda_min_lower=_div_down(Decimal(4),L2_upper,p)
     numerator=_mul(Decimal(12),Decimal((n+1)*(n+1)),p)
-    lambda_max_upper=_div_up(numerator,L2,p)
+    lambda_max_upper=_div_up(numerator,L2_lower,p)
 
     # x'Mx <= h/6*(4 sum |x_i|^2 + 2 sum |x_i x_(i+1)|).
     x=tuple(_d(v) for v in initial)
