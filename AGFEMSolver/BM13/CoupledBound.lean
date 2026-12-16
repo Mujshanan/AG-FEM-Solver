@@ -1,5 +1,7 @@
 import Mathlib
 
+open MeasureTheory intervalIntegral
+
 /-!
 # SP-10-BM13: abstract coupled state/sensitivity bound
 
@@ -31,16 +33,16 @@ theorem integral_state_envelope_bound
     intervalIntegral.integral_mono_on hT he_int hlinear_int he_upper
   have hlinear_eval :
       (∫ s in (0 : ℝ)..T, R * s) = R * T ^ 2 / 2 := by
-    rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_id]
+    rw [intervalIntegral.integral_const_mul, integral_id]
     ring
   exact le_trans hmono (le_of_eq hlinear_eval)
 
 /-- Algebraic propagation from an already established integral enclosure. -/
 theorem coupled_bound_from_integral_enclosure
     {E D R Q C T I : ℝ}
-    (hT : 0 ≤ T)
-    (hR : 0 ≤ R)
-    (hQ : 0 ≤ Q)
+    (_hT : 0 ≤ T)
+    (_hR : 0 ≤ R)
+    (_hQ : 0 ≤ Q)
     (hC : 0 ≤ C)
     (hState : E ≤ R * T)
     (hIntegral : I ≤ R * T ^ 2 / 2)
