@@ -23,7 +23,7 @@ def _atan_inv(q: int, terms: int = 120) -> tuple[F, F]:
     s = sum(((-1)**k * F(1, (2*k+1)*q**(2*k+1))
              for k in range(terms)), F(0))
     nxt = F(1, (2*terms+1)*q**(2*terms+1))
-    return (s, s+nxt) if terms % 2 == 1 else (s-nxt, s)
+    return (s-nxt, s) if terms % 2 == 1 else (s, s+nxt)
 
 
 def pi_enclosure(terms: int = 120) -> tuple[F, F]:
