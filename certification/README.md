@@ -38,3 +38,29 @@ exact retained modal evolution. The nonzero state error comes from the
 initial omitted Fourier tail. This distinction is intentional: a zero
 residual without an initial-defect term would not certify the full-state
 error.
+
+
+## Equation-independent residual-to-sensitivity interface
+
+`sp10_residual_sensitivity.py` accepts supplied uniform constants for
+initial state/sensitivity errors, primal/differentiated residuals, state and
+linearized growth, and state-to-sensitivity coupling. It assumes
+\[
+\frac{d}{dt}\|e\|\le a\|e\|+R,\qquad
+\frac{d}{dt}\|d\|\le b\|d\|+Q+C\|e\|.
+\]
+Gronwall gives
+\[
+E_T=e^{aT}E_0+R\int_0^T e^{as}\,ds,
+\quad
+D_T=e^{bT}D_0+(Q+CE_T)\int_0^T e^{bs}\,ds.
+\]
+The sensitivity estimate uses the uniform state bound inside its forcing.
+
+Verdicts: PASS when the upper bound is within tolerance; FAIL only when an
+independently certified lower bound exceeds tolerance; otherwise ABSTAIN.
+The interface does not derive or validate the supplied constants. A PDE
+application must prove the differential inequalities and justify all
+uniformity, residual norms, operator domains, differentiability, and initial
+data. It uses floating-point evaluation, not interval enclosures or Lean
+verification, and is not itself a general PDE theorem.
