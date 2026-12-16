@@ -140,3 +140,26 @@ first omitted term at index 13 for \(x\leq22/7\):
 \]
 The earlier terms need not form a decreasing sequence. This detail must be reflected
 in the Lean proof rather than hidden behind an overbroad alternating-series lemma.
+
+
+## Implementation update — 2026-12-16
+
+A Lean project scaffold has now been added on the BM13 branch:
+
+- `lean-toolchain`: `leanprover/lean4:v4.37.0`.
+- `lakefile.toml`: Mathlib pinned to `v4.37.0`.
+- `AGFEMSolver.lean`: library root.
+- `AGFEMSolver/BM13/CoupledBound.lean`: continuous integral-envelope comparison and coupled state/sensitivity propagation theorem.
+- `.github/workflows/lean.yml`: CI build workflow using `leanprover/lean-action@v1` and the Mathlib cache.
+
+The Lean source proves the integral comparison from continuity and the pointwise envelope
+`e(s) ≤ R*s` on `[0,T]`, then derives the sensitivity bound from the assumed
+integral sensitivity inequality. The state-error bound itself, the evolution inequality,
+the FEM logarithmic-norm estimate, and the operator-derivative estimate remain hypotheses
+to be connected in later modules.
+
+**Verification status:** source and workflow have been committed to the branch, but no local
+Lean executable is available in this execution environment. Therefore no `lake build`
+result is claimed. The GitHub Actions workflow must run before this module can be called
+compiler-verified. If CI rejects an API name or elaboration detail, fix it from the actual
+build log rather than treating this draft as verified.
