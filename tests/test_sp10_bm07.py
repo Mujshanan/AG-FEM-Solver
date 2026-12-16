@@ -66,7 +66,7 @@ def test_certificate_uses_bm04_contract_and_abstains_without_lower_bound():
         state_tolerance=1.0,
         sensitivity_tolerance=1.0,
     )
-    assert cert.overall_verdict is cert.overall_verdict.PASS
+    assert cert.overall_verdict.value == "PASS"
     assert cert.state_lower_bound is None
     assert cert.sensitivity_lower_bound is None
 
