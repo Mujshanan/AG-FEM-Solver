@@ -50,3 +50,8 @@ def test_negative_values_rejected(field):
       state_to_sensitivity_coupling=.5,state_tolerance=1.,sensitivity_tolerance=1.)
     p[field]=-1.
     with pytest.raises(ValueError): certify(CertificateInput(**p))
+
+
+def test_inconsistent_lower_bound_rejected():
+    with pytest.raises(ValueError):
+        certify(make(state_error_lower_bound=10.0))
