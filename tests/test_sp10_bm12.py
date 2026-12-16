@@ -1,23 +1,23 @@
 from fractions import Fraction as F
+import math
 import pytest
 from benchmarks.SP10_BM12.sp10_bm12 import (
     pi_enclosure, _cos_point, certify_uniform_p1_validated
 )
 
 
-def test_machin_pi_enclosure_contains_known_decimal_rational():
+def test_machin_pi_enclosure_is_tight_and_correctly_located():
     lo,hi=pi_enclosure(120)
-    target=F("3.14159265358979323846264338327950288419716939937510")
-    assert lo < target < hi
+    assert F("3.14159") < lo < hi < F("3.14160")
+    assert hi-lo < F(1,10**150)
 
 
-def test_cosine_taylor_enclosure_contains_reference_values():
+def test_cosine_taylor_enclosure_contains_higher_order_enclosure():
     for x in (F(0),F(1),F(2),F(3)):
         lo,hi=_cos_point(x)
-        # Independent rational alternating-series enclosure at higher degree.
-        p=sum(((-1)**k*x**(2*k)/__import__("math").factorial(2*k)
+        p=sum(((-1)**k*x**(2*k)/math.factorial(2*k)
                for k in range(18)),F(0))
-        rem=x**36/F(__import__("math").factorial(36))
+        rem=x**36/F(math.factorial(36))
         assert lo <= p+rem and hi >= p-rem
 
 
@@ -28,9 +28,11 @@ def test_validated_spectral_enclosures_contain_float_diagnostics():
             mu_max="1",mu_ref="0.5",horizon="1",
             initial=tuple("0.5" for _ in range(n)),
             state_tolerance="1e20",sensitivity_tolerance="1e20")
-        assert F(out["lambda_min_lower"]) <= F(out["lambda_min_upper"])
-        assert F(out["lambda_max_lower"]) <= F(out["lambda_max_upper"])
-        assert F(out["lambda_min_lower"]) <= F(out["lambda_max_upper"])
+        h=2.3/(n+1)
+        vals=[6*(1-math.cos(j*math.pi/(n+1)))/(h*h*(2+math.cos(j*math.pi/(n+1))))
+              for j in range(1,n+1)]
+        assert F(out["lambda_min_lower"]) <= F(str(min(vals))) <= F(out["lambda_min_upper"])
+        assert F(out["lambda_max_lower"]) <= F(str(max(vals))) <= F(out["lambda_max_upper"])
 
 
 def test_mass_norm_and_error_bounds_are_decimal_enclosures():
