@@ -22,12 +22,9 @@ theorem coupled_bound_from_integral_enclosure
     (hIntegral : I ≤ R * T ^ 2 / 2)
     (hSensitivity : D ≤ Q * T + C * I) :
     E ≤ R * T ∧ D ≤ Q * T + C * R * T ^ 2 / 2 := by
-  constructor
-  · exact hState
-  · have hmul : 0 ≤ C * (R * T ^ 2 / 2 - I) :=
-      mul_nonneg hC (sub_nonneg.mpr hIntegral)
-    constructor
-    · exact hState
-    · nlinarith
+  refine ⟨hState, ?_⟩
+  have hmul : 0 ≤ C * (R * T ^ 2 / 2 - I) :=
+    mul_nonneg hC (sub_nonneg.mpr hIntegral)
+  nlinarith
 
 end AGFEMSolver.BM13
