@@ -1,172 +1,119 @@
-"""SP-10-BM11: outward-rounded interval bounds for the BM07 FEM certificate.
-
-The spectral extrema and initial mass norm enter as caller-supplied enclosing
-intervals. This module certifies all subsequent scalar bound arithmetic; it
-does not itself prove that those input intervals enclose the exact FEM values.
-"""
+"""SP-10-BM11: end-to-end outward-rounded scalar bounds for uniform 1D P1 FEM."""
 from __future__ import annotations
-
-from dataclasses import dataclass
 from decimal import Decimal, localcontext, ROUND_FLOOR, ROUND_CEILING
-
-PRECISION = 80
-D = Decimal
+import math
 
 
-def _op(a: Decimal, b: Decimal, fn, rounding: str) -> Decimal:
-    with localcontext() as ctx:
-        ctx.prec = PRECISION
-        ctx.rounding = rounding
-        return fn(a, b)
+def _d(x):
+    if isinstance(x,float) and not math.isfinite(x):
+        raise ValueError("inputs must be finite")
+    return Decimal(str(x))
 
 
-@dataclass(frozen=True)
-class Interval:
-    lo: Decimal
-    hi: Decimal
-
-    def __post_init__(self):
-        if not self.lo.is_finite() or not self.hi.is_finite() or self.lo > self.hi:
-            raise ValueError("invalid finite interval")
-
-    @classmethod
-    def point(cls, x: str | int | Decimal) -> "Interval":
-        v = D(x)
-        return cls(v, v)
-
-    @classmethod
-    def bounds(cls, lo: str, hi: str) -> "Interval":
-        return cls(D(lo), D(hi))
-
-    def add(self, other: "Interval") -> "Interval":
-        return Interval(_op(self.lo, other.lo, lambda a,b:a+b, ROUND_FLOOR),
-                        _op(self.hi, other.hi, lambda a,b:a+b, ROUND_CEILING))
-
-    def neg(self) -> "Interval":
-        return Interval(-self.hi, -self.lo)
-
-    def sub(self, other: "Interval") -> "Interval":
-        return self.add(other.neg())
-
-    def mul(self, other: "Interval") -> "Interval":
-        lows = [_op(a,b,lambda x,y:x*y,ROUND_FLOOR)
-                for a in (self.lo,self.hi) for b in (other.lo,other.hi)]
-        highs = [_op(a,b,lambda x,y:x*y,ROUND_CEILING)
-                 for a in (self.lo,self.hi) for b in (other.lo,other.hi)]
-        return Interval(min(lows), max(highs))
-
-    def div(self, other: "Interval") -> "Interval":
-        if other.lo <= 0 <= other.hi:
-            raise ValueError("interval division by a set containing zero")
-        lows = [_op(a,b,lambda x,y:x/y,ROUND_FLOOR)
-                for a in (self.lo,self.hi) for b in (other.lo,other.hi)]
-        highs = [_op(a,b,lambda x,y:x/y,ROUND_CEILING)
-                 for a in (self.lo,self.hi) for b in (other.lo,other.hi)]
-        return Interval(min(lows), max(highs))
-
-    def exp(self) -> "Interval":
-        # Decimal.exp is correctly rounded; widen one representable unit.
-        with localcontext() as ctx:
-            ctx.prec = PRECISION
-            l = self.lo.exp()
-            h = self.hi.exp()
-            return Interval(l.next_minus(ctx), h.next_plus(ctx))
-
-    def upper_float(self) -> float:
-        return float(self.hi)
+def _op(a,b,fn,rounding,p):
+    with localcontext() as c:
+        c.prec=p
+        c.rounding=rounding
+        return +fn(a,b)
 
 
-def _nonnegative(name: str, x: Interval) -> None:
-    if x.lo < 0:
-        raise ValueError(f"{name} interval must be nonnegative")
+def _add(a,b,p): return _op(a,b,lambda x,y:x+y,ROUND_CEILING,p)
+def _mul(a,b,p): return _op(a,b,lambda x,y:x*y,ROUND_CEILING,p)
+def _div_up(a,b,p):
+    if b<=0: raise ValueError("positive denominator required")
+    return _op(a,b,lambda x,y:x/y,ROUND_CEILING,p)
+def _div_down(a,b,p):
+    if b<=0: raise ValueError("positive denominator required")
+    return _op(a,b,lambda x,y:x/y,ROUND_FLOOR,p)
 
 
-def _phi(omega: Interval, horizon: Decimal) -> tuple[Interval, Interval, Interval]:
-    """Enclose exp(omega*T), phi1 and phi2 for omega <= 0.
+def certify_uniform_p1(n=2,length=1.0,nu0=1.0,nu1=0.25,
+                       mu_min=0.0,mu_max=1.0,mu_ref=0.5,horizon=1.0,
+                       initial=None,state_tolerance=1.0,
+                       sensitivity_tolerance=1.0,precision=80):
+    """Compute outward-rounded upper bounds for the BM10 zero-defect case.
 
-    phi1=integral exp(omega*s) ds; phi2=integral s exp(omega*s) ds.
-    Monotonicity in omega permits endpoint evaluation. The formulas use
-    interval operations, including near zero (wide precision limits cancellation).
+    For N interior P1 DOFs, h=L/(N+1), analytic enclosures are
+    lambda_min >= 4/L^2 and lambda_max <= 12*(N+1)^2/L^2.
+    The logarithmic norm is nonpositive since nu(mu)>=nu0>0 and centered
+    advection is skew in the consistent-mass inner product. Thus ||S(t)||<=1.
+    Every positive arithmetic operation is rounded toward +infinity.
     """
-    if omega.hi > 0 or horizon < 0:
-        raise ValueError("require omega <= 0 and horizon >= 0")
-    T = Interval.point(horizon)
-    x = omega.mul(T)
-    growth = x.exp()
-    if horizon == 0:
-        z = Interval.point(0)
-        return growth, z, z
-    if omega.lo == omega.hi == 0:
-        return growth, T, T.mul(T).div(Interval.point(2))
+    if isinstance(n,bool) or not isinstance(n,int) or n<1:
+        raise ValueError("n must be a positive integer")
+    values=(length,nu0,nu1,mu_min,mu_max,mu_ref,horizon,
+            state_tolerance,sensitivity_tolerance)
+    if not all(math.isfinite(x) for x in values):
+        raise ValueError("inputs must be finite")
+    if length<=0 or nu0<=0 or nu1<0 or horizon<0:
+        raise ValueError("require length>0, nu0>0, nu1>=0, horizon>=0")
+    if mu_min>mu_max or not mu_min<=mu_ref<=mu_max:
+        raise ValueError("invalid parameter interval/reference")
+    if state_tolerance<0 or sensitivity_tolerance<0 or precision<30:
+        raise ValueError("tolerances must be nonnegative and precision >= 30")
+    if initial is None:
+        initial=tuple(math.sin(math.pi*j/(n+1)) for j in range(1,n+1))
+    if len(initial)!=n or not all(math.isfinite(x) for x in initial):
+        raise ValueError("initial must contain n finite entries")
 
-    # Monotonicity: evaluate each function at the interval endpoints.
-    # All formula operations remain interval operations, so cancellation in
-    # 1-exp(x) or 1-exp(x)*(1-x) widens the enclosure instead of losing digits.
-    def at(w: Decimal) -> tuple[Interval, Interval, Interval]:
-        wi = Interval.point(w)
-        xi = wi.mul(T)
-        ex = xi.exp()
-        if w == 0:
-            return ex, T, T.mul(T).div(Interval.point(2))
-        p1 = ex.sub(Interval.point(1)).div(wi)
-        p2 = (ex.mul(xi.sub(Interval.point(1))).add(Interval.point(1))
-              .div(wi.mul(wi)))
-        return ex, p1, p2
+    p=precision
+    L,nu1d,T=map(_d,(length,nu1,horizon))
+    h_upper=_div_up(L,Decimal(n+1),p)
+    L2=_mul(L,L,p)
+    lambda_min_lower=_div_down(Decimal(4),L2,p)
+    numerator=_mul(Decimal(12),Decimal((n+1)*(n+1)),p)
+    lambda_max_upper=_div_up(numerator,L2,p)
 
-    left = at(omega.lo)
-    right = at(omega.hi)
-    def hull(a: Interval, b: Interval) -> Interval:
-        return Interval(min(a.lo,b.lo), max(a.hi,b.hi))
-    g, p1, p2 = (hull(left[i],right[i]) for i in range(3))
-    return g, p1, p2
+    # x'Mx <= h/6*(4 sum |x_i|^2 + 2 sum |x_i x_(i+1)|).
+    x=tuple(_d(v) for v in initial)
+    diagonal=Decimal(0)
+    for v in x:
+        diagonal=_add(diagonal,_mul(Decimal(4),_mul(abs(v),abs(v),p),p),p)
+    offdiag=Decimal(0)
+    for i in range(n-1):
+        offdiag=_add(offdiag,_mul(Decimal(2),_mul(abs(x[i]),abs(x[i+1]),p),p),p)
+    mass_square_upper=_div_up(_mul(h_upper,_add(diagonal,offdiag,p),p),Decimal(6),p)
+    with localcontext() as c:
+        c.prec=p
+        c.rounding=ROUND_CEILING
+        mass_norm_upper=+mass_square_upper.sqrt()
 
+    delta=max(abs(_d(mu_min)-_d(mu_ref)),abs(_d(mu_max)-_d(mu_ref)))
+    derivative_upper=_mul(nu1d,lambda_max_upper,p)
+    trajectory_upper=mass_norm_upper
+    residual_upper=_mul(_mul(delta,derivative_upper,p),trajectory_upper,p)
+    differentiated_upper=_mul(derivative_upper,trajectory_upper,p)
+    state_upper=_mul(residual_upper,T,p)
+    t2=_mul(T,T,p)
+    half_rt2=_div_up(_mul(residual_upper,t2,p),Decimal(2),p)
+    coupling_term=_mul(derivative_upper,half_rt2,p)
+    sensitivity_upper=_add(_mul(differentiated_upper,T,p),coupling_term,p)
 
-def certify_fem_bounds(
-    *, horizon: str,
-    nu0: str,
-    nu1: str,
-    mu_min: str,
-    mu_max: str,
-    mu_ref: str,
-    lambda_min: Interval,
-    lambda_max: Interval,
-    initial_mass_norm: Interval,
-    state_tolerance: str,
-    sensitivity_tolerance: str,
-) -> dict[str, object]:
-    """Return interval-enclosed state/sensitivity bounds and a safe verdict."""
-    _nonnegative("lambda_min", lambda_min)
-    _nonnegative("lambda_max", lambda_max)
-    _nonnegative("initial_mass_norm", initial_mass_norm)
-    T, n0, n1 = map(D, (horizon, nu0, nu1))
-    m0, m1, mr = map(D, (mu_min, mu_max, mu_ref))
-    st, dtol = D(state_tolerance), D(sensitivity_tolerance)
-    if T < 0 or n0 <= 0 or n1 < 0 or m0 > m1 or not m0 <= mr <= m1:
-        raise ValueError("invalid FEM parameter domain")
-    if st < 0 or dtol < 0:
-        raise ValueError("tolerances must be nonnegative")
-    nu_min = n0 + n1*m0
-    nu_ref = n0 + n1*mr
-    delta = max(abs(m0-mr), abs(m1-mr))
-    omega = lambda_min.mul(Interval.point(nu_min)).neg()
-    omega_ref = lambda_min.mul(Interval.point(nu_ref)).neg()
-    growth_ref = omega_ref.mul(Interval.point(T)).exp()
-    v = initial_mass_norm.mul(growth_ref)
-    c = lambda_max.mul(Interval.point(n1))
-    residual = c.mul(Interval.point(delta)).mul(v)
-    q = c.mul(v)
-    growth, phi1, phi2 = _phi(omega, T)
-    e0 = Interval.point(0)
-    d0 = Interval.point(0)
-    state = growth.mul(e0).add(residual.mul(phi1))
-    sensitivity = (growth.mul(d0).add(q.mul(phi1))
-                   .add(c.mul(residual.mul(phi2))))
-    verdict = "PASS" if state.hi <= st and sensitivity.hi <= dtol else "ABSTAIN"
+    state_pass=state_upper<=_d(state_tolerance)
+    sensitivity_pass=sensitivity_upper<=_d(sensitivity_tolerance)
+    enc=lambda z: {"lower":"0","upper":str(z)}
     return {
-        "omega": omega, "growth_factor": growth, "phi1": phi1, "phi2": phi2,
-        "initial_trajectory_bound": v, "residual_bound": residual,
-        "differentiated_residual_bound": q, "coupling_bound": c,
-        "state_upper_bound": state, "sensitivity_upper_bound": sensitivity,
-        "verdict": verdict,
-        "arithmetic": f"Decimal outward-rounded interval operations (precision={PRECISION})",
+        "method":"Decimal directed-rounding upper enclosures",
+        "precision_digits":p,
+        "verdict":"PASS" if state_pass and sensitivity_pass else "ABSTAIN",
+        "state_verdict":"PASS" if state_pass else "ABSTAIN",
+        "sensitivity_verdict":"PASS" if sensitivity_pass else "ABSTAIN",
+        "spectral_lambda_min_lower":str(lambda_min_lower),
+        "spectral_lambda_max_upper":str(lambda_max_upper),
+        "initial_mass_norm":enc(mass_norm_upper),
+        "operator_derivative_norm":enc(derivative_upper),
+        "trajectory_norm":enc(trajectory_upper),
+        "residual":enc(residual_upper),
+        "differentiated_residual":enc(differentiated_upper),
+        "state_error":enc(state_upper),
+        "sensitivity_error":enc(sensitivity_upper),
+        "state_tolerance":str(_d(state_tolerance)),
+        "sensitivity_tolerance":str(_d(sensitivity_tolerance)),
+        "assumptions":[
+            "uniform one-dimensional P1 mesh",
+            "consistent mass and centered skew advection",
+            "affine diffusivity nu0+nu1*mu with nu0>0 and nu1>=0",
+            "zero initial state and sensitivity defects",
+            "inputs interpreted as decimal strings; initial vector is the supplied finite data"
+        ]
     }
