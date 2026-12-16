@@ -1,41 +1,52 @@
-# SP-10-BM11 — interval-certified scalar FEM bounds
+# SP-10-BM11 — interval-certified uniform P1 FEM bounds
 
-BM11 adds an outward-rounded interval layer to the BM07 coupled
-state/sensitivity estimate used by BM10.
+BM11 adds an outward-rounded arithmetic layer to BM10's uniform 1D P1
+finite-element benchmark.
 
-## Certified interface
+## Analytic spectral enclosures
 
-The caller supplies enclosing intervals for the generalized spectral extrema
-`lambda_min`, `lambda_max`, and the initial mass norm. BM11 propagates these
-through the parameter-dependent diffusion bound, reference-trajectory bound,
-residual constants, semigroup factors, and coupled state/sensitivity estimates.
+For N interior degrees of freedom, length L, and h=L/(N+1), the exact
+generalized eigenvalues are
+\[
+\lambda_j=\frac{6(1-\cos\theta_j)}{h^2(2+\cos\theta_j)},\quad
+\theta_j=\frac{j\pi}{N+1}.
+\]
+BM11 uses conservative analytic enclosures without floating-point
+trigonometric evaluation:
+\[
+\lambda_{\min}\ge 4/L^2,\qquad
+\lambda_{\max}\le 12(N+1)^2/L^2.
+\]
+The lower bound follows from sin(x)>=2x/pi on [0,pi/2]; the upper bound
+uses 1-cos(theta)<=2 and 2+cos(theta)>=1.
 
-For `omega <= 0`:
-```
-E(T) <= exp(omega*T) E0 + R phi1(omega,T)
-D(T) <= exp(omega*T) D0 + Q phi1(omega,T)
-        + C (E0*T*exp(omega*T) + R phi2(omega,T))
-```
-with `phi1 = integral_0^T exp(omega*s) ds` and
-`phi2 = integral_0^T s exp(omega*s) ds`. BM11 uses the zero-initial-defect
-specialization inherited from BM10.
+## Norm and error bounds
 
-## Arithmetic and verdict
+The initial mass norm is bounded above using
+\[
+x^TMx\le \frac{h}{6}\left(4\sum_i|x_i|^2+
+2\sum_i|x_ix_{i+1}|\right).
+\]
+Because nu(mu)=nu0+nu1*mu, nu0>0, nu1>=0, and centered advection is
+skew in the mass inner product, the logarithmic norm is nonpositive.
+Thus the semigroup norm is at most one. In BM10's zero-initial-defect case,
+\[
+E(T)\le RT,\qquad D(T)\le QT+\frac12 CRT^2.
+\]
 
-Scalar arithmetic uses Python Decimal contexts with directed FLOOR/CEILING
-rounding for interval operations. Decimal.exp is widened by adjacent
-representable values. A PASS is emitted only when both interval upper bounds
-are below their respective tolerances; otherwise the result is ABSTAIN.
+All positive arithmetic operations use Decimal with ROUND_CEILING; the
+spectral lower endpoint uses ROUND_FLOOR. The PASS verdict requires both
+upper endpoints to be below their tolerances. Otherwise the result is
+ABSTAIN; an upper bound alone never establishes FAIL.
 
-## Important trust boundary
+## Validation and limitations
 
-BM11 does **not** yet prove that the supplied spectral and mass-norm intervals
-contain the exact mathematical quantities. In particular, BM10's floating
-closed-form trigonometric evaluation is not an interval proof. A future
-milestone must construct those input enclosures from validated bounds for
-pi/cosine and an interval evaluation of the quadratic mass form. The current
-claim is therefore: *conditional interval certification from valid input
-enclosures*, not end-to-end certified FEM constants.
+Tests compare spectral enclosures with independently evaluated trigonometric
+formulas, compare the mass-norm enclosure with high-precision Decimal
+arithmetic, test zero-slope behavior, and verify the PASS gate.
 
-The interval layer is not Lean-verified. Decimal arithmetic and its rounding
-semantics remain part of the trusted computing base.
+Scope: uniform one-dimensional P1, consistent mass, centered skew advection,
+affine nondecreasing diffusivity with positive baseline, and zero initial
+state/sensitivity defects. Inputs are interpreted as decimal strings. The
+Python implementation and analytic inequalities have not yet been formally
+verified in Lean.
