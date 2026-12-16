@@ -1,60 +1,59 @@
-from decimal import Decimal as D
+from decimal import Decimal, localcontext
+import math
 import pytest
-
-from benchmarks.SP10_BM11.sp10_bm11 import Interval, certify_fem_bounds
-
-
-def test_interval_operations_enclose_exact_decimal_values():
-    a=Interval.bounds("1.1","1.2")
-    b=Interval.bounds("2.0","2.1")
-    c=a.mul(b)
-    assert c.lo <= D("2.2") and c.hi >= D("2.52")
-    q=c.div(b)
-    assert q.lo <= a.lo and q.hi >= a.hi
+from benchmarks.SP10_BM11.sp10_bm11 import certify_uniform_p1
 
 
-def test_zero_decay_limit_is_finite_and_exact():
-    out=certify_fem_bounds(
-        horizon="1",nu0="1",nu1="0",mu_min="0",mu_max="1",mu_ref="0.5",
-        lambda_min=Interval.bounds("1","1.0000000000000000001"),
-        lambda_max=Interval.bounds("2","2.0000000000000000001"),
-        initial_mass_norm=Interval.bounds("0.9","0.9000000000000000001"),
-        state_tolerance="0",sensitivity_tolerance="0")
-    assert out["state_upper_bound"].hi == 0
-    assert out["sensitivity_upper_bound"].hi == 0
-    assert out["verdict"] == "PASS"
+def test_spectral_enclosures_cover_independent_formula():
+    for n in (1,2,3,8,20):
+        r=certify_uniform_p1(n=n,length=2.3)
+        h=2.3/(n+1)
+        vals=[]
+        for j in range(1,n+1):
+            t=j*math.pi/(n+1)
+            vals.append(6*(1-math.cos(t))/(h*h*(2+math.cos(t))))
+        assert float(r["spectral_lambda_min_lower"]) <= min(vals)+1e-12
+        assert float(r["spectral_lambda_max_upper"]) >= max(vals)-1e-10
 
 
-def test_positive_parameter_slope_returns_enclosed_finite_bounds():
-    out=certify_fem_bounds(
-        horizon="1",nu0="1",nu1="0.25",mu_min="0",mu_max="1",mu_ref="0.5",
-        lambda_min=Interval.bounds("10.79","10.81"),
-        lambda_max=Interval.bounds("53.9","54.1"),
-        initial_mass_norm=Interval.bounds("0.5","0.500000000000000001"),
-        state_tolerance="100",sensitivity_tolerance="100")
-    for key in ("state_upper_bound","sensitivity_upper_bound"):
-        assert out[key].lo >= 0 and out[key].hi.is_finite()
-    assert out["verdict"] == "PASS"
+def test_mass_norm_upper_dominates_high_precision_decimal_evaluation():
+    x=(1.0,-0.25,0.75,0.125)
+    r=certify_uniform_p1(n=4,length=1.0,initial=x,precision=100)
+    with localcontext() as c:
+        c.prec=90
+        h=Decimal(1)/Decimal(5)
+        z=[Decimal(str(v)) for v in x]
+        q=h/Decimal(6)*(Decimal(4)*sum(v*v for v in z)
+             +Decimal(2)*sum(z[i]*z[i+1] for i in range(3)))
+        exact=q.sqrt()
+    assert Decimal(r["initial_mass_norm"]["upper"])>=exact
 
 
-def test_tight_tolerance_never_gets_false_pass():
-    out=certify_fem_bounds(
-        horizon="1",nu0="1",nu1="0.25",mu_min="0",mu_max="1",mu_ref="0.5",
-        lambda_min=Interval.bounds("10.79","10.81"),
-        lambda_max=Interval.bounds("53.9","54.1"),
-        initial_mass_norm=Interval.bounds("0.5","0.500000000000000001"),
-        state_tolerance="0.0000000000000000000001",
-        sensitivity_tolerance="0.0000000000000000000001")
-    assert out["verdict"] == "ABSTAIN"
+def test_zero_slope_gives_zero_bounds_and_pass_at_zero_tolerance():
+    r=certify_uniform_p1(n=5,nu1=0.0,state_tolerance=0,
+                         sensitivity_tolerance=0)
+    assert r["verdict"]=="PASS"
+    assert Decimal(r["state_error"]["upper"])==0
+    assert Decimal(r["sensitivity_error"]["upper"])==0
 
 
-def test_invalid_intervals_and_domains_are_rejected():
+def test_pass_requires_both_upper_bounds_to_meet_tolerances():
+    assert certify_uniform_p1(state_tolerance=1e6,
+           sensitivity_tolerance=1e6)["verdict"]=="PASS"
+    assert certify_uniform_p1(state_tolerance=0,
+           sensitivity_tolerance=0)["verdict"]=="ABSTAIN"
+
+
+@pytest.mark.parametrize("kwargs",[
+    {"n":0},{"length":0.0},{"nu0":0.0},{"nu1":-0.1},
+    {"horizon":-1.0},{"mu_min":2.0,"mu_max":1.0},
+    {"initial":(1.0,)},{"precision":20},{"state_tolerance":-1.0}
+])
+def test_invalid_inputs(kwargs):
     with pytest.raises(ValueError):
-        Interval.bounds("2","1")
-    with pytest.raises(ValueError):
-        certify_fem_bounds(
-            horizon="1",nu0="1",nu1="0.2",mu_min="0",mu_max="1",mu_ref="0.5",
-            lambda_min=Interval.bounds("-1","2"),
-            lambda_max=Interval.bounds("3","4"),
-            initial_mass_norm=Interval.bounds("1","2"),
-            state_tolerance="1",sensitivity_tolerance="1")
+        certify_uniform_p1(**kwargs)
+
+
+def test_decimal_digits_are_retained():
+    r=certify_uniform_p1(precision=100)
+    assert len(r["sensitivity_error"]["upper"].replace(".",""))>=50
