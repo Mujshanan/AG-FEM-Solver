@@ -17,7 +17,9 @@ def test_closed_form_generalized_eigenvalue_extrema_match_bm09_two_dof_case():
 @pytest.mark.parametrize("n",[1,2,3,5,10,25])
 def test_eigenvalue_bounds_are_positive_and_ordered_for_refined_meshes(n):
     low,high=generalized_stiffness_eigenvalue_bounds(n)
-    assert 0.0<low<=high\n    if n>1:\n        assert low<high
+    assert 0.0<low<=high
+    if n>1:
+        assert low<high
 
 
 def test_n_equals_two_reproduces_bm09_operator_constants():
