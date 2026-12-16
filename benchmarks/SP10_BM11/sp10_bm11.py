@@ -99,32 +99,25 @@ def _phi(omega: Interval, horizon: Decimal) -> tuple[Interval, Interval, Interva
     if omega.lo == omega.hi == 0:
         return growth, T, T.mul(T).div(Interval.point(2))
 
-    # Monotonicity: evaluate each scalar function at omega endpoints.
-    def at(w: Decimal) -> tuple[Decimal, Decimal, Decimal]:
-        xx = w * horizon
-        with localcontext() as ctx:
-            ctx.prec = PRECISION
-            ex = xx.exp()
-            # Exact zero is handled above. Directed widening below covers
-            # Decimal's correctly-rounded exp and subsequent finite arithmetic.
-            phi1 = (ex - 1) / w
-            phi2 = (ex * (xx - 1) + 1) / (w * w)
-            return ex, phi1, phi2
+    # Monotonicity: evaluate each function at the interval endpoints.
+    # All formula operations remain interval operations, so cancellation in
+    # 1-exp(x) or 1-exp(x)*(1-x) widens the enclosure instead of losing digits.
+    def at(w: Decimal) -> tuple[Interval, Interval, Interval]:
+        wi = Interval.point(w)
+        xi = wi.mul(T)
+        ex = xi.exp()
+        if w == 0:
+            return ex, T, T.mul(T).div(Interval.point(2))
+        p1 = ex.sub(Interval.point(1)).div(wi)
+        p2 = (ex.mul(xi.sub(Interval.point(1))).add(Interval.point(1))
+              .div(wi.mul(wi)))
+        return ex, p1, p2
 
-    vals_lo = at(omega.lo)
-    vals_hi = at(omega.hi)
-    with localcontext() as ctx:
-        ctx.prec = PRECISION
-        # Widen results by several ulps to cover rounded intermediate operations.
-        def down(v):
-            for _ in range(4): v = v.next_minus(ctx)
-            return max(D(0), v)
-        def up(v):
-            for _ in range(4): v = v.next_plus(ctx)
-            return v
-        g = Interval(down(min(vals_lo[0], vals_hi[0])), up(max(vals_lo[0], vals_hi[0])))
-        p1 = Interval(down(min(vals_lo[1], vals_hi[1])), up(max(vals_lo[1], vals_hi[1])))
-        p2 = Interval(down(min(vals_lo[2], vals_hi[2])), up(max(vals_lo[2], vals_hi[2])))
+    left = at(omega.lo)
+    right = at(omega.hi)
+    def hull(a: Interval, b: Interval) -> Interval:
+        return Interval(min(a.lo,b.lo), max(a.hi,b.hi))
+    g, p1, p2 = (hull(left[i],right[i]) for i in range(3))
     return g, p1, p2
 
 
