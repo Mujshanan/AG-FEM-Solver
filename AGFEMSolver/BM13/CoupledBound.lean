@@ -74,7 +74,7 @@ theorem scalar_rate_comparison
     {m : ℝ → ℝ} {R T : ℝ}
     (hT : 0 ≤ T)
     (hm_cont : ContinuousOn m (Set.Icc 0 T))
-    (hm_diff : ∀ t ∈ Set.Ioo (0 : ℝ) T, DifferentiableAt ℝ m t)
+    (hm_diff : DifferentiableOn ℝ m (Set.Ioo (0 : ℝ) T))
     (hm_rate : ∀ t ∈ Set.Ioo (0 : ℝ) T, deriv m t ≤ R)
     (hm_zero : m 0 = 0) :
     m T ≤ R * T := by
