@@ -7,8 +7,8 @@ open MeasureTheory intervalIntegral
 
 This module proves the continuous-time integral comparison for a continuous
 state-error envelope, then propagates that enclosure into the sensitivity
-bound. The FEM-specific logarithmic-norm and operator-derivative estimates,
-and the BM12 Python-to-Lean data bridge, remain separate obligations.
+bound. The finite-dimensional dissipative evolution estimate and the FEM
+operator-derivative estimates remain separate obligations.
 -/
 
 namespace AGFEMSolver.BM13
@@ -37,9 +37,8 @@ theorem integral_state_envelope_bound
     ring
   exact le_trans hmono (le_of_eq hlinear_eval)
 
-/-- A state-error envelope represented as the time integral of a
-    continuous error-production rate bounded above by R is itself bounded
-    by R*T. -/
+/-- Integrating a continuous scalar production rate bounded above by R
+    gives an endpoint error bounded above by R*T. -/
 theorem state_envelope_from_rate_bound
     {g : ℝ → ℝ} {stateError R T : ℝ}
     (hT : 0 ≤ T)
@@ -63,6 +62,34 @@ theorem state_envelope_from_rate_bound
       (∫ s in (0 : ℝ)..T, (fun _ : ℝ => R) s) = T * R := by simp
       _ = R * T := by ring
   exact le_trans hmono (le_of_eq hconst_eval)
+
+/-- Scalar differential comparison: if a differentiable scalar error
+    magnitude starts at zero and its derivative is bounded above by R,
+    then its value at T is at most R*T.
+
+    This is the scalar comparison lemma needed after proving the norm-rate
+    inequality from a dissipative vector evolution. It does not itself
+    establish that vector-to-scalar step. -/
+theorem scalar_rate_comparison
+    {m : ℝ → ℝ} {R T : ℝ}
+    (hT : 0 ≤ T)
+    (hm_cont : ContinuousOn m (Set.Icc 0 T))
+    (hm_diff : ∀ t ∈ Set.Ioo (0 : ℝ) T, DifferentiableAt ℝ m t)
+    (hm_rate : ∀ t ∈ Set.Ioo (0 : ℝ) T, deriv m t ≤ R)
+    (hm_zero : m 0 = 0) :
+    m T ≤ R * T := by
+  by_cases hTzero : T = 0
+  · subst T
+    simpa [hm_zero]
+  · have hTpos : 0 < T := lt_of_le_of_ne hT (Ne.symm hTzero)
+    obtain ⟨c, hc, hderiv⟩ :=
+      exists_deriv_eq_slope m hm_cont hm_diff hTpos
+    have hrate := hm_rate c hc
+    rw [hderiv] at hrate
+    rw [hm_zero] at hrate
+    have hdenom : 0 < T - 0 := by linarith
+    have hmul := (div_le_iff₀ hdenom).mp hrate
+    nlinarith
 
 /-- Algebraic propagation from an already established integral enclosure. -/
 theorem coupled_bound_from_integral_enclosure
@@ -105,9 +132,8 @@ theorem coupled_bound_from_rate
     hT hR hQ hC hState hIntegral hSensitivity
 
 /-- Coupled state/sensitivity estimate under the stated envelope hypotheses.
-    The pointwise state envelope and the sensitivity integral inequality are
-    assumptions supplied by the evolution analysis; their PDE/FEM derivation
-    is not proved in this module. -/
+    The pointwise state envelope and the sensitivity integral inequality
+    remain hypotheses supplied by the evolution analysis. -/
 theorem coupled_bound
     {stateError D R Q C T : ℝ} {e : ℝ → ℝ}
     (hT : 0 ≤ T)
