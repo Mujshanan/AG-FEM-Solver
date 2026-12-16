@@ -37,9 +37,9 @@ theorem integral_state_envelope_bound
     ring
   exact le_trans hmono (le_of_eq hlinear_eval)
 
- /-- A state-error envelope represented as the time integral of a
+/-- A state-error envelope represented as the time integral of a
     continuous error-production rate bounded above by R is itself bounded
-    by R*T. This is the scalar accumulation step behind the state estimate. -/
+    by R*T. -/
 theorem state_envelope_from_rate_bound
     {g : ℝ → ℝ} {stateError R T : ℝ}
     (hT : 0 ≤ T)
@@ -59,8 +59,26 @@ theorem state_envelope_from_rate_bound
     intervalIntegral.integral_mono_on hT hg_int hconst_int hg_upper
   have hconst_eval :
       (∫ s in (0 : ℝ)..T, (fun _ : ℝ => R) s) = R * T := by
-    simp
+    calc
+      (∫ s in (0 : ℝ)..T, (fun _ : ℝ => R) s) = T * R := by simp
+      _ = R * T := by ring
   exact le_trans hmono (le_of_eq hconst_eval)
+
+/-- Algebraic propagation from an already established integral enclosure. -/
+theorem coupled_bound_from_integral_enclosure
+    {E D R Q C T I : ℝ}
+    (_hT : 0 ≤ T)
+    (_hR : 0 ≤ R)
+    (_hQ : 0 ≤ Q)
+    (hC : 0 ≤ C)
+    (hState : E ≤ R * T)
+    (hIntegral : I ≤ R * T ^ 2 / 2)
+    (hSensitivity : D ≤ Q * T + C * I) :
+    E ≤ R * T ∧ D ≤ Q * T + C * R * T ^ 2 / 2 := by
+  refine ⟨hState, ?_⟩
+  have hmul : 0 ≤ C * (R * T ^ 2 / 2 - I) :=
+    mul_nonneg hC (sub_nonneg.mpr hIntegral)
+  nlinarith
 
 /-- Coupled estimate when the state error is supplied as an accumulated
     production rate, rather than as a pre-proved endpoint bound. -/
@@ -85,22 +103,6 @@ theorem coupled_bound_from_rate
   have hIntegral := integral_state_envelope_bound hT he_cont he_upper
   exact coupled_bound_from_integral_enclosure
     hT hR hQ hC hState hIntegral hSensitivity
-
-/-- Algebraic propagation from an already established integral enclosure. -/
-theorem coupled_bound_from_integral_enclosure
-    {E D R Q C T I : ℝ}
-    (_hT : 0 ≤ T)
-    (_hR : 0 ≤ R)
-    (_hQ : 0 ≤ Q)
-    (hC : 0 ≤ C)
-    (hState : E ≤ R * T)
-    (hIntegral : I ≤ R * T ^ 2 / 2)
-    (hSensitivity : D ≤ Q * T + C * I) :
-    E ≤ R * T ∧ D ≤ Q * T + C * R * T ^ 2 / 2 := by
-  refine ⟨hState, ?_⟩
-  have hmul : 0 ≤ C * (R * T ^ 2 / 2 - I) :=
-    mul_nonneg hC (sub_nonneg.mpr hIntegral)
-  nlinarith
 
 /-- Coupled state/sensitivity estimate under the stated envelope hypotheses.
     The pointwise state envelope and the sensitivity integral inequality are
