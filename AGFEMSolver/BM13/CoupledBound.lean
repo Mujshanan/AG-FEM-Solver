@@ -14,6 +14,38 @@ operator-derivative estimates remain separate obligations.
 namespace AGFEMSolver.BM13
 
 
+/-- Pointwise energy-rate estimate from a dissipative linear term and
+    a bounded forcing term. The forcing estimate is stated in dual-pairing
+    form; the norm-based Cauchy-Schwarz estimate can be supplied separately. -/
+theorem dissipative_energy_rate
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    {x a r v : H} {R : ℝ}
+    (hvelocity : v = a + r)
+    (hdissipative : inner ℝ x a ≤ 0)
+    (hforcing : inner ℝ x r ≤ R * ‖x‖) :
+    inner ℝ x v ≤ R * ‖x‖ := by
+  calc
+    inner ℝ x v = inner ℝ x (a + r) := by rw [hvelocity]
+    _ = inner ℝ x a + inner ℝ x r := by rw [inner_add_right]
+    _ ≤ 0 + R * ‖x‖ := add_le_add hdissipative hforcing
+    _ = R * ‖x‖ := by ring
+
+/-- Squared-energy derivative bound for a dissipative evolution.
+    The hypotheses identify the velocity with A*x+r, require the
+    dissipative pairing to be nonpositive, and bound the forcing pairing. -/
+theorem dissipative_energy_sq_rate
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    {e : ℝ → H} {v a r : H} {R t : ℝ}
+    (he : HasDerivAt e v t)
+    (hvelocity : v = a + r)
+    (hdissipative : inner ℝ (e t) a ≤ 0)
+    (hforcing : inner ℝ (e t) r ≤ R * ‖e t‖) :
+    deriv (fun s => ‖e s‖ ^ 2) t ≤ 2 * R * ‖e t‖ := by
+  rw [energy_sq_derivative he]
+  have hpair := dissipative_energy_rate hvelocity hdissipative hforcing
+  nlinarith
+
+
 /-- Energy identity for a differentiable Hilbert-space trajectory:
     the derivative of the squared norm is twice the inner product
     of the state with its velocity. This is the analytic starting
