@@ -13,6 +13,26 @@ operator-derivative estimates remain separate obligations.
 
 namespace AGFEMSolver.BM13
 
+
+/-- Energy identity for a differentiable Hilbert-space trajectory:
+    the derivative of the squared norm is twice the inner product
+    of the state with its velocity. This is the analytic starting
+    point for the dissipative state estimate. -/
+theorem energy_sq_hasDerivAt
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    {e : ℝ → H} {v : H} {t : ℝ}
+    (he : HasDerivAt e v t) :
+    HasDerivAt (fun s => ‖e s‖ ^ 2) (2 * inner ℝ (e t) v) t := by
+  simpa using he.norm_sq
+
+/-- Derivative form of the Hilbert-space energy identity. -/
+theorem energy_sq_derivative
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    {e : ℝ → H} {v : H} {t : ℝ}
+    (he : HasDerivAt e v t) :
+    deriv (fun s => ‖e s‖ ^ 2) t = 2 * inner ℝ (e t) v :=
+  (energy_sq_hasDerivAt he).deriv
+
 /-- Integrating the pointwise envelope e(s) ≤ R*s on [0,T] gives
     the triangular-area bound R*T^2/2. -/
 theorem integral_state_envelope_bound
