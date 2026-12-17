@@ -1,0 +1,23 @@
+name: Lean
+
+on:
+  push:
+    branches:
+      - sp10-bm13-lean-proof-contract
+  pull_request:
+    branches:
+      - sp10-bm12-validated-input-enclosures
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan and resolve pinned Lake dependencies
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/lake" update --keep-toolchain
+      - uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: true
